@@ -41,6 +41,11 @@ jobs:
       - name: Tests
         run: sh tests/run_tests.sh
 
+      - name: The release build works too
+        run: |
+          sh build.sh --release 0.1-beta
+          ls -l build/brusverk-0.1-beta.fwsc
+
       - uses: actions/upload-artifact@v4
         with:
           name: brusverk-fwsc

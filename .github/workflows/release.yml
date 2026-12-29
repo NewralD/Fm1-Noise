@@ -1,8 +1,13 @@
-# A tag vX.Y or vX.Y-beta: the same build and tests as build.yml, then a GitHub release with the .fwsc itself.
+# Run by hand (Actions > release > Run workflow): the same build and tests as build.yml, then a tag and a GitHub
+# prerelease with the .fwsc itself.
 name: release
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (X.Y eller X.Y-beta)
+        required: true
+        default: 0.1-beta
 permissions:
   contents: read
 jobs:
@@ -44,10 +49,10 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
         run: |
-          V="${GITHUB_REF_NAME#v}"
           sh build.sh --release "$V"
           cd build
           sha256sum "brusverk-$V.fwsc" | tee SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" "brusverk-$V.fwsc" SHA256SUMS host/brusverk.wav \
-              --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Brusverk $V" --notes-file ../RELEASE.md
+          gh release create "v$V" "brusverk-$V.fwsc" SHA256SUMS host/brusverk.wav \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Brusverk $V" --notes-file ../RELEASE.md
