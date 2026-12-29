@@ -27,8 +27,8 @@ static int16_t room[3][2048] __attribute__((section(".pool")));
 static volatile uint8_t wf_lvl[WF_N];            /* for the screen: the last block, 120 levels */
 static volatile uint32_t wf_seq;
 
-static uint32_t rng = 0x1F123BB5u;
-static inline uint32_t rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+static uint32_t nrng = 0x1F123BB5u;
+static inline uint32_t rnd(void) { nrng ^= nrng << 13; nrng ^= nrng >> 17; nrng ^= nrng << 5; return nrng; }
 static inline int32_t clampi(int32_t x, int32_t a, int32_t b) { return x < a ? a : x > b ? b : x; }
 /* soft clip: slope 1.5 at 0, flat at +-32767 */
 static inline int32_t sat(int32_t x)

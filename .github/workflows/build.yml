@@ -43,6 +43,7 @@ jobs:
           name: brusverk-fwsc
           path: |
             build/brusverk.fwsc
+            build/brusverk.dis
             build/host/*.wav
             build/host/*.png
           if-no-files-found: error
