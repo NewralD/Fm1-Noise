@@ -1,0 +1,58 @@
+# every preset 2 s, the eight glitches 1 s each, a hit, the big knobs, pages, the gesture loop, random, undo
+100 shot
+200 btn 12
+1500 shot
+2200 enc 6 1
+4200 enc 6 1
+6200 enc 6 1
+8200 enc 6 1
+10200 enc 6 1
+12200 enc 6 1
+14200 enc 6 1
+16200 keys 0x1
+16700 shot
+17200 keys 0x4
+18200 keys 0x10
+19200 keys 0x40
+20200 keys 0x80
+21200 keys 0x200
+22200 keys 0x800
+23200 keys 0x1000
+24200 keys 0
+24500 keys 0x20000
+24600 keys 0
+25000 enc 1 -6
+25100 shot
+25300 enc 0 5
+25500 btn 5
+25700 shot
+26000 btn 11
+26100 keys 0x10
+26300 keys 0
+26400 keys 0x40
+26500 keys 0
+26600 btn 11
+27300 shot
+27600 btn 11
+28000 btn 3
+28200 shot
+28400 btndown 3
+29100 btnup 3
+29200 btn 13
+29300 keys 0x4
+29400 keys 0x80
+29500 keys 0
+29700 shot
+29800 btn 13
+30000 btn 10
+30200 btn 7
+30300 btn 9
+30500 shot
+30700 btn 0
+30800 btn 1
+31000 btn 6
+31100 btn 4
+31200 btn 2
+31300 btn 8
+31400 btn 12
+32500 end
