@@ -33,7 +33,9 @@ jobs:
           test -d ~/fw-AC79_AIoT_SDK
 
       - name: Build
-        run: sh build.sh
+        run: |
+          sh build.sh
+          python3 tools/engine_cost.py
 
       - name: Tests
         run: sh tests/run_tests.sh
