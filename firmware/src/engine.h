@@ -4,7 +4,8 @@
  * history buffer (stutter, tape stop) -> gate -> small room -> DC block. Runs in the audio interrupt. */
 
 enum { P_MUR, P_GRUS, P_FRAS, P_SKROT, P_TJUT, P_KOD, P_RATE, P_TON, P_FB, P_CROSS, P_LENA, P_LENB,
-       P_CUT, P_RES, P_TYP, P_KLANG, P_MASSA, P_BITAR, P_VIK, P_RUM, P_RAGE, P_FART, P_KFIL, P_KLOOP, NP };
+       P_CUT, P_RES, P_TYP, P_KLANG, P_MASSA, P_BITAR, P_VIK, P_RUM, P_RAGE, P_FART, P_KFIL, P_KLOOP, NW,
+       K_TAKT = NW, K_RYTM, K_NIVA, K_DUCK, K_TON, K_FALL, K_SVEP, K_DIST, NP };   /* NW: the wall's; the rest: the kick's */
 enum { G_HACKA, G_FRYS, G_STRIMLA, G_KAPA, G_KROSSA, G_STOPP, G_SKRIK, G_RAS, NG };
 
 static volatile uint8_t par[NP];                 /* 0..127, the main loop writes */
@@ -14,6 +15,9 @@ static volatile uint32_t hack_sel = 3;           /* stutter length, 0 (long) .. 
 static volatile uint32_t hit_inc;                /* a metal hit: its pitch, 0 = none */
 static volatile uint32_t rip_add;                /* the big knobs turned: tearing */
 static volatile uint32_t running;                /* PLAY */
+static volatile uint32_t kick_on;                /* the kick drum */
+static volatile uint32_t kick_sync;              /* start the bar now */
+static volatile uint32_t kick_n;                 /* kicks so far (for the lamp) */
 static volatile uint32_t eng_reset;              /* empty the loops */
 
 #define LBITS 15u                                /* 32768 samples: 0.74 s a loop */
@@ -81,6 +85,14 @@ static uint32_t eff(uint32_t id, uint32_t g)     /* a value as heard: the glitch
 }
 static inline int32_t lvl(uint32_t v) { return (int32_t)((v * v * 32767u) / 16129u); }   /* 0..127 squared -> Q15 */
 
+/* the kick's bars: sixteen steps, bit 0 the first. The last pattern throws dice instead */
+static const uint16_t KPAT[8] = {0x1111, 0x0101, 0x5555, 0xDDDD, 0x0C05, 0x1449, 0xFFFF, 0};
+#define K_BPM(v) (40u + 2u * (v))                /* 40 .. 294 */
+
+static struct {
+    uint32_t clk, step, ph, env, pit;            /* step clock, step, the drum's phase; envelopes in Q30 */
+} kk;
+
 static struct {
     /* noise layers */
     int32_t brown, mu1, mu2, gr, grh, glp, frl, shp;
@@ -132,6 +144,8 @@ static void engine(int32_t *out, uint32_t n)
 {
     const uint8_t *kod = (const uint8_t *)(uintptr_t)engine;
     uint32_t g, i, k, typ, bits, thr, inc1, inc2, m1i, m2i, m3i, chi, chopi, ta, tb, froze, vik, kstep;
+    uint32_t kclk, kinc, kdec, kpat, ksw, kdg;
+    int32_t klev, kduck;
     int32_t tg[6], fbk, crs, damp, cutb, kfil, kloop, dmp, mass, rum, fmamt;
     raseri();
     g = running ? gl_held | gl_auto : 0;
@@ -170,6 +184,15 @@ static void engine(int32_t *out, uint32_t n)
     chopi = exp2q(292174u, (hack_sel << 12) * 5u / 8u);   /* 3 .. 60 Hz */
     kstep = exp2q(1311u, par[P_RATE] * 214u);    /* bytes a frame, Q16: 0.02 .. 2 */
     fmamt = tg[4];
+    kclk = kick_on && running ? K_BPM(par[K_TAKT]) * 6493u : 0u;   /* a wrap = a sixteenth */
+    kpat = par[K_RYTM] >> 4;
+    kinc = exp2q(2921731u, par[K_TON] * 64u);    /* 30 .. 120 Hz */
+    kdec = exp2q(1300u, (127u - par[K_FALL]) * 172u);   /* 1/time constant, Q26: 1.2 s .. 30 ms */
+    ksw = par[K_SVEP];
+    kdg = 256u + ((par[K_DIST] * par[K_DIST]) >> 1);    /* Q8: 1 .. 32 */
+    klev = (int32_t)(par[K_NIVA] * 258u);
+    kduck = (int32_t)par[K_DUCK];
+    if (kick_sync) { kick_sync = 0; kk.step = 15; kk.clk = ~0u; }
     if (rip_add) { e.rip += (int32_t)(rip_add * 5000u); rip_add = 0; if (e.rip > 32767) e.rip = 32767; }
     if (hit_inc) { e.hitinc = hit_inc; e.hit = 32767; hit_inc = 0; }
 
@@ -334,6 +357,34 @@ static void engine(int32_t *out, uint32_t n)
             e.rp++;
             e.rl += ((a - e.rl) * 14000) >> 15;
             l += (e.rl * rum) >> 15; r += ((a - e.rl) * rum) >> 15;
+        }
+        /* the kick: a sine that falls, driven; the wall ducks under it. The glitches leave it alone: it holds the beat */
+        if (kclk) {
+            uint32_t o = kk.clk;
+            kk.clk += kclk;
+            if (kk.clk < o) {
+                kk.step = (kk.step + 1u) & 15u;
+                if (kpat < 7u ? KPAT[kpat] >> kk.step & 1u : !kk.step || (rnd() >> 30) == 0u) {
+                    kk.env = kk.pit = 1u << 30; kk.ph = 0; kick_n++;
+                }
+            }
+        }
+        if (kk.env > 32768u) {
+            kk.env -= ((kk.env >> 14) * kdec) >> 12;
+            kk.pit -= ((kk.pit >> 14) * 60000u) >> 12;   /* 25 ms */
+            kk.ph += kinc + (kinc >> 8) * (((kk.pit >> 15) * ksw) >> 11);
+            x = (int32_t)kk.ph >> 16;
+            x = (x * (32768 - (x < 0 ? -x : x))) >> 13;
+            x = clampi(x, -32767, 32767);
+            a = (int32_t)(kk.env >> 15);         /* Q15 */
+            if (a > 32767) a = 32767;
+            x = (x * a) >> 15;
+            x += (((w * (int32_t)(kk.pit >> 18)) >> 12) * (int32_t)ksw) >> 10;   /* the beater */
+            x = sat((x * (int32_t)kdg) >> 8);
+            x = (x * klev) >> 15;
+            a = 32767 - ((a * kduck) >> 7);
+            l = ((l * (a >> 1)) >> 14) + x;
+            r = ((r * (a >> 1)) >> 14) + x;
         }
         for (k = 0; k < 2u; k++) {               /* DC away, a last soft clip, PLAY's fade; ~-3 dB */
             x = k ? r : l;

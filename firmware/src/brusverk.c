@@ -12,15 +12,19 @@ static void app_audio(int32_t *out, uint32_t n) { engine(out, n); }
 
 /* ---- pages: four values each on KNOB 1..4. \1 \2 \3 = A-ring, A-dots, O-dots (text() draws them) */
 static const char *const PNAME[NP] = {"MUR", "GRUS", "FR\2S", "SKROT", "TJUT", "KOD", "K.FART", "TON", "FEEDB", "KORS",
-    "LOOP A", "LOOP B", "FILTER", "RESON", "TYP", "KLANG", "MASSA", "BITAR", "VIK", "RUM", "RASERI", "FART", "FILTER", "LOOP"};
-static const char *const PAGE[6] = {"V\2GG", "K\2LLA", "LOOP", "FILTER", "MASSA", "KAOS"};
+    "LOOP A", "LOOP B", "FILTER", "RESON", "TYP", "KLANG", "MASSA", "BITAR", "VIK", "RUM", "RASERI", "FART", "FILTER", "LOOP",
+    "TAKT", "RYTM", "NIV\1", "DUCK", "TON", "FALL", "SVEP", "DIST"};
+static const char *const PAGE[8] = {"V\2GG", "K\2LLA", "LOOP", "FILTER", "MASSA", "KAOS", "KICK 1", "KICK 2"};
+#define KICK_PAGE 6u                             /* HOME again and again: wall, kick 1, kick 2 */
+static const char *const RNAME[8] = {"4/4", "HALV", "8-DEL", "GALOPP", "BRUTEN", "SYNK", "16-DEL", "SLUMP"};
+static const uint8_t KICK0[NP - NW] = {50, 0, 110, 85, 40, 46, 75, 36};   /* 140 bpm, 4/4 */
 static const uint8_t PAGE_BTN[6] = {BTN_HOME, BTN_ENV, BTN_GLO, BTN_EDIT, BTN_FX, BTN_LFO};
 static const char *const GNAME[NG] = {"HACKA", "FRYS", "STRIMLA", "KAPA", "KROSSA", "STOPP", "SKRIK", "RAS"};
 static const char *const TNAME[4] = {"L\1G", "BAND", "H\3G", "NOTCH"};
 
 #define NPRE 7u
 static const char *const PRE_NAME[NPRE] = {"BETONG", "LAVIN", "PL\1T", "MODEM", "INGEN INPUT", "DAMM", "STRUPE"};
-static const uint8_t PRE[NPRE][NP] = {
+static const uint8_t PRE[NPRE][NW] = {
     /* mur gru frs skr tju kod kfa ton  fb crs  la  lb cut res typ kla mas bit vik rum rag far kfi klo */
     {127, 120,  75,  45,   0,  60,  70,  30,  82, 53, 30, 63, 112, 10,  0, 92, 118, 127, 20,  8,   0, 88,  8, 10},
     {115, 105,  95, 100,  80,  95,  80,  50,  95, 85, 20, 87, 116, 40,  0,114, 100, 127, 50, 10,  85, 97, 57, 50},
@@ -31,8 +35,8 @@ static const uint8_t PRE[NPRE][NP] = {
     { 45,  30,  40,  70, 127,   0,  60,  74, 109,105, 15, 43,  98,100, 32,122, 104, 127, 35, 25,  45, 95, 45, 64}};
 
 /* ---- what survives a power-off (SAVE) */
-static struct { uint8_t ver, pre, v[NP]; } set;
-static uint8_t undo[8][NP], undo_n, undo_w;
+static struct { uint8_t ver, pre, kick, v[NP]; } set;
+static uint8_t undo[8][NW], undo_n, undo_w;
 static uint32_t page, pre, latch, latched, held_keys, flash_msg_t, rage_mem = 60;
 static char msg[16];
 
@@ -51,28 +55,34 @@ static void say_val(uint32_t id)                /* "FILTER 80" */
 {
     char *p = put(msg, PNAME[id]);
     *p++ = ' ';
-    put_u(p, par[id] * 100u / 127u);
+    put_u(p, id == K_TAKT ? K_BPM(par[id]) : par[id] * 100u / 127u);
     flash_msg_t = fm1_ms;
 }
 static void keep(void)                          /* for SEL held = undo */
 {
     uint32_t i;
-    for (i = 0; i < NP; i++) undo[undo_w][i] = par[i];
+    for (i = 0; i < NW; i++) undo[undo_w][i] = par[i];
     undo_w = (uint8_t)((undo_w + 1u) & 7u);
     if (undo_n < 8u) undo_n++;
 }
 static void preset(uint32_t n)
 {
     uint32_t i;
-    for (i = 0; i < NP; i++) par[i] = PRE[n % NPRE][i];
+    for (i = 0; i < NW; i++) par[i] = PRE[n % NPRE][i];
     say(PRE_NAME[n % NPRE]);
+}
+static void kick_set(uint32_t on)
+{
+    kick_on = on;
+    if (on) { kick_sync = 1; running = 1; }
+    say(on ? "KICK P\1" : "KICK AV");
 }
 static uint32_t rmain(void) { static uint32_t x = 0x2545F491u; x += fm1_ms; x ^= x << 13; x ^= x >> 17; x ^= x << 5; x |= !x; return x >> 8; }
 static uint32_t rr(uint32_t a, uint32_t b) { return a + rmain() % (b - a + 1u); }
 static void randomize(void)
 {
     uint32_t i;
-    for (i = 0; i < NP; i++) par[i] = (uint8_t)rr(0, 127);
+    for (i = 0; i < NW; i++) par[i] = (uint8_t)rr(0, 127);
     par[P_FB] = (uint8_t)rr(45, 100); par[P_CUT] = (uint8_t)rr(65, 127); par[P_KLANG] = (uint8_t)rr(60, 127);
     par[P_MASSA] = (uint8_t)rr(50, 127); par[P_RES] = (uint8_t)rr(0, 95); par[P_RUM] = (uint8_t)rr(0, 50);
     par[P_KLOOP] = (uint8_t)rr(0, 70);
@@ -152,7 +162,7 @@ static void keys_scan(void)
     for (k = 8; k < 16u; k++) if (keys >> WHITE[k] & 1u) g |= 1u << G_HACKA;
     gl_held = g | latched;
 }
-static void midi_in(void)                       /* notes: the keys. CC 20..43: the 24 values, in the pages' order */
+static void midi_in(void)                       /* notes: the keys. CC 20..51: the 32 values, in the pages' order */
 {
     uint8_t st, a, b;
     while (midi_get(&st, &a, &b)) {
@@ -264,7 +274,8 @@ static void draw_knobs(void)                    /* four torn paper bars, over KN
                 j = (int32_t)(seed >> 30);
                 if (82 - o > top + j) cv_rect(x0 + (int32_t)x, top + j, 3, 82 - o - top - j, C_PAP);
             }
-            put_u(b, v * 100u / 127u);
+            put_u(b, id == K_TAKT ? K_BPM(v) : v * 100u / 127u);
+            if (id == K_RYTM) t = RNAME[v >> 4];
             if (id == P_TYP) t = TNAME[v >> 5];
             if (!half) text(x0 + 27 - tw(&FONT_S, t) / 2, 2, &FONT_S, t, C_WHITE);
             else text(x0 + 27 - tw(&FONT_S, PNAME[id]) / 2, 34, &FONT_S, PNAME[id], C_PAP);
@@ -278,11 +289,13 @@ static void turn(uint32_t id, int32_t d) { par[id] = (uint8_t)clampi((int32_t)pa
 static void app_main(void)
 {
     static const uint8_t KN[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
-    uint32_t i, t_wall = 0, head = ~0u, gdrawn = ~0u, kdrawn = ~0u, save_t = 0, sel_t = 0, glo_t = 0;
+    uint32_t i, t_wall = 0, head = ~0u, gdrawn = ~0u, kdrawn = ~0u, save_t = 0, sel_t = 0, glo_t = 0, arp_t = 0, tap_t = 0, beat = 0, beat_t = 0;
     preset(0);
-    if (!settings_load(&set, sizeof set) && set.ver == 1u) {
+    for (i = NW; i < NP; i++) par[i] = KICK0[i - NW];
+    if (!settings_load(&set, sizeof set) && set.ver == 2u) {
         for (i = 0; i < NP; i++) par[i] = set.v[i] & 127u;
         pre = set.pre % NPRE;
+        kick_on = set.kick & 1u;
     }
     *msg = 0;
     lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -295,16 +308,33 @@ static void app_main(void)
         midi_in();
         keys_scan();
         b = fm1_input_edges(&rel);
-        for (i = 0; i < 6u; i++) if (b >> PAGE_BTN[i] & 1u) page = i;
+        for (i = 0; i < 6u; i++) if (b >> PAGE_BTN[i] & 1u) page = i ? i : page == 0u ? KICK_PAGE : page == KICK_PAGE ? KICK_PAGE + 1u : 0u;
         if (b >> BTN_PLAY & 1u) {
             running ^= 1u;
             if (!running) { latched = 0; seq_mode = 0; seq_keys = 0; }
         }
         if (b >> BTN_REC & 1u) { latch ^= 1u; if (!latch) latched = 0; say(latch ? "L\1S P\1" : "L\1S AV"); }
         if (b >> BTN_SEQ & 1u) seq_press();
-        if (b >> BTN_ARP & 1u) {                /* the machine plays itself, or not */
+        /* ARP: tapped = RASERI (on the kick's pages: the kick), held = the kick, from any page */
+        if (b >> BTN_ARP & 1u) { if (page >= KICK_PAGE) kick_set(!kick_on); else arp_t = fm1_ms | 1u; }
+        if (arp_t && fm1_in.buttons >> BTN_ARP & 1u) {
+            if (fm1_ms - arp_t > 500u) { arp_t = 0; kick_set(!kick_on); }
+        } else if (arp_t) {                     /* the machine plays itself, or not */
+            arp_t = 0;
             if (par[P_RAGE]) { rage_mem = par[P_RAGE]; par[P_RAGE] = 0; } else par[P_RAGE] = (uint8_t)rage_mem;
             say(par[P_RAGE] ? "RASERI P\1" : "RASERI AV");
+        }
+        if (page >= KICK_PAGE) {                /* here SEL taps the tempo, OCT nudges it */
+            if (b >> BTN_SEL & 1u) {
+                uint32_t d = fm1_ms - tap_t;
+                if (tap_t && d >= 204u && d <= 1500u) { par[K_TAKT] = (uint8_t)clampi(((int32_t)(60000u / d) - 39) / 2, 0, 127); say_val(K_TAKT); }
+                else say("TAKT...");
+                tap_t = fm1_ms | 1u;
+                kick_sync = 1;                  /* (the tap is the one) */
+            }
+            if (b >> BTN_OCT_DOWN & 1u) { turn(K_TAKT, -1); say_val(K_TAKT); }
+            if (b >> BTN_OCT_UP & 1u) { turn(K_TAKT, 1); say_val(K_TAKT); }
+            b &= ~(1u << BTN_SEL | 1u << BTN_OCT_DOWN | 1u << BTN_OCT_UP);
         }
         /* SEL: tapped = random, held = undo. GLO: tapped = the LOOP page, held = empty the loops */
         if (b >> BTN_SEL & 1u) sel_t = fm1_ms | 1u;
@@ -312,7 +342,7 @@ static void app_main(void)
             sel_t = 0;
             if (undo_n) {
                 undo_n--; undo_w = (uint8_t)((undo_w + 7u) & 7u);
-                for (i = 0; i < NP; i++) par[i] = undo[undo_w][i];
+                for (i = 0; i < NW; i++) par[i] = undo[undo_w][i];
                 say("\1NGRAT");
             } else say("INGET KVAR");
         } else if (sel_t && !(fm1_in.buttons >> BTN_SEL & 1u)) { sel_t = 0; keep(); randomize(); }
@@ -322,13 +352,16 @@ static void app_main(void)
         if (b >> BTN_OCT_DOWN & 1u) { turn(P_TON, -17); say_val(P_TON); }   /* the pitch, an octave */
         if (b >> BTN_OCT_UP & 1u) { turn(P_TON, 17); say_val(P_TON); }
         if (b >> BTN_SAVE & 1u) {               /* (the sound drops out for some 50 ms) */
-            set.ver = 1; set.pre = (uint8_t)pre;
+            set.ver = 2; set.kick = kick_on != 0; set.pre = (uint8_t)pre;
             for (i = 0; i < NP; i++) set.v[i] = par[i];
             say(settings_save(&set, sizeof set) ? "FEL" : "SPARAT");
             save_t = fm1_ms | 1u;
         }
         for (i = 0; i < 4u; i++) if ((e1 = fm1_enc_take(KN[i])) != 0)
-            turn(page * 4u + i, e1 * (page * 4u + i == P_TYP ? 32 : 3));
+{
+            uint32_t id = page * 4u + i;
+            turn(id, e1 * (id == P_TYP ? 32 : id == K_RYTM ? 16 : id == K_TAKT ? 1 : 3));
+        }
         if ((e1 = fm1_enc_take(ENC_ALGORITHM)) != 0) { turn(P_CUT, e1 * 4); say_val(P_CUT); big += e1 < 0 ? -e1 : e1; }
         if ((e1 = fm1_enc_take(ENC_SELECT)) != 0) { turn(P_FB, e1 * 4); say_val(P_FB); big += e1 < 0 ? -e1 : e1; }
         if (big) rip_add = (uint32_t)(big > 6 ? 6 : big);   /* these two also tear, the harder the faster */
@@ -345,10 +378,12 @@ static void app_main(void)
         }
         for (i = 0; i < 6u; i++) fm1_led_key(KEY_LED(BLACK[i]), par[i] != 0);
         for (i = 6; i < 11u; i++) fm1_led_key(KEY_LED(BLACK[i]), held_keys >> BLACK[i] & 1u);
-        for (i = 0; i < 6u; i++) fm1_led_key(PAGE_BTN[i], page == i);
+        for (i = 0; i < 6u; i++) fm1_led_key(PAGE_BTN[i], page == i || (!i && page >= KICK_PAGE));
+        if (kick_n != beat) { beat = kick_n; beat_t = fm1_ms; }
+        if (kick_on && running) fm1_led_key(BTN_HOME, fm1_ms - beat_t < 70u);   /* HOME beats with the kick */
         fm1_led_key(BTN_PLAY, running != 0);
         fm1_led_key(BTN_REC, latch != 0);
-        fm1_led_key(BTN_ARP, par[P_RAGE] != 0);
+        fm1_led_key(BTN_ARP, page >= KICK_PAGE ? kick_on != 0 : par[P_RAGE] != 0);
         fm1_led_key(BTN_SEQ, seq_mode == 2u || (seq_mode == 1u && (fm1_ms >> 7 & 1u)));
         fm1_led_key(BTN_SEL, fm1_in.buttons >> BTN_SEL & 1u);
         fm1_led_key(BTN_OCT_DOWN, par[P_TON] < 25u);

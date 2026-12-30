@@ -1,0 +1,23 @@
+# the kick alone (preset DAMM, layers off), its patterns and values, then over the wall
+100 btn 8
+200 btn 10
+600 shot
+700 keys 0x2
+750 keys 0
+5000 enc 3 1
+7000 enc 3 1
+9000 enc 3 1
+11000 enc 3 1
+13000 enc 3 1
+15000 enc 3 1
+17000 enc 3 1
+19000 enc 3 -9
+19100 btn 8
+19300 shot
+19500 enc 5 40
+21500 btn 3
+21900 btn 3
+22300 btn 3
+22500 shot
+24000 btn 10
+26000 end

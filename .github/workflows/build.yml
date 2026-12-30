@@ -43,8 +43,8 @@ jobs:
 
       - name: The release build works too
         run: |
-          sh build.sh --release 0.1-beta
-          ls -l build/brusverk-0.1-beta.fwsc
+          sh build.sh --release 0.2-beta
+          ls -l build/brusverk-0.2-beta.fwsc
 
       - uses: actions/upload-artifact@v4
         with:

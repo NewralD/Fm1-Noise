@@ -8,6 +8,7 @@ OUT=build/host
 mkdir -p "$OUT"
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 [ -f build/brusverk.fwsc ] || { echo "run ./build.sh first"; exit 1; }
+sh tests/run_host.sh tests/scripts/kick.txt
 sh tests/run_host.sh tests/scripts/brusverk.txt
 $CC -o "$OUT/ota_test" tests/ota_test.c
 "$OUT/ota_test" build/brusverk.fwsc

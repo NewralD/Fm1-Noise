@@ -17,16 +17,25 @@ Ett instrument för harsh noise wall och glitch. Byggt på [Dinghy](https://gith
 | PRESETS | Sju förval |
 | MASTER | Volym |
 | HOME, ENV, GLO, EDIT, FX, LFO | Sidorna Vägg, Källa, Loop, Filter, Massa, Kaos |
+| HOME igen | Sidorna Kick 1 och Kick 2 |
 | PLAY | Ljud av och på |
 | REC | Lås: glitchtangenterna ligger kvar |
 | SEQ | Spela in en slinga av tangenttryck, stäng den, stoppa den |
-| ARP | Raseri av och på |
+| ARP | Raseri av och på; håll in för kick av och på |
 | SEL | Slumpa; håll in för att ångra |
 | GLO hållen | Töm looparna |
 | OCT− / OCT+ | Tonhöjd |
 | SAVE | Spara ljudet till nästa start |
 
-MIDI: noterna 53–79 är tangenterna, CC 20–43 är de 24 värdena i sidornas ordning.
+## Kicken
+
+Kick 1: Takt (40–294 bpm), Rytm (4/4, Halv, 8-del, Galopp, Bruten, Synk, 16-del, Slump), Nivå, Duck (väggen viker undan).
+Kick 2: Ton (30–120 Hz), Fall (längd), Svep (tonfall och klick), Dist.
+
+På kicksidorna: ARP slår av och på, SEL knackar in takten, OCT− / OCT+ finjusterar den. HOME blinkar i takt.
+Glitcharna påverkar inte kicken. Förval och slump låter den vara, SAVE sparar den.
+
+MIDI: noterna 53–79 är tangenterna, CC 20–51 är de 32 värdena i sidornas ordning.
 
 ## Bygg
 
